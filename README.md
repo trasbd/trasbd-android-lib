@@ -9,7 +9,7 @@ Code shared by my Android apps, starting with
 | `uiLogger` | A logger that shows its lines on screen, in `LogConsole` |
 | `permission` | Models for checking and requesting Bluetooth and Health Connect permissions |
 | `healthconnect` | The error thrown when saving to Health Connect fails |
-| `ui` | `TrasbdTheme`, `PermissionCard` and `StatusRow` |
+| `ui` | `TrasbdTheme`, `PermissionCard`, `StatusRow` and `BatteryRow` |
 | `utilities` | Small helpers for coroutines and `Context` |
 
 Each app keeps its own name, logo and permission lists.
