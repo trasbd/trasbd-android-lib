@@ -2,7 +2,6 @@ package com.trasbd.lib.uiLogger
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -38,8 +37,11 @@ fun LogConsole(
             HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
             LazyColumn(
+                // CHANGED: was always 200.dp high, which left the bottom of a taller console empty.
+                // heightIn(min = 200.dp) would not grow by itself, so weight(1f) is used: it takes all
+                // the height below the title. The console therefore needs a height from its caller.
                 state = listState, modifier = Modifier
-                    .height(200.dp)
+                    .weight(1f)
                     .fillMaxWidth()
             ) {
 
