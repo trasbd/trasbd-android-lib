@@ -3,8 +3,11 @@ package com.trasbd.lib.healthconnect
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.records.metadata.Device
 import androidx.health.connect.client.records.metadata.Metadata
+import androidx.health.connect.client.request.ReadRecordsRequest
 import com.trasbd.lib.log.ILogger
 import androidx.health.connect.client.records.Record
+import androidx.health.connect.client.records.metadata.DataOrigin
+import androidx.health.connect.client.time.TimeRangeFilter
 import com.trasbd.lib.log.fileLogger.LogFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -19,6 +22,8 @@ abstract class HealthConnectServiceBase (
     protected val logger: ILogger
 
         ) {
+
+    protected abstract val packageName: String
     protected companion object {
         const val TAG = "HealthConnect"
         // NEW: Google says to write at most 1000 records at a time.
@@ -104,5 +109,22 @@ abstract class HealthConnectServiceBase (
         logger.w(TAG, "⚠️ ${entries.size} records had values that were skipped, see Skipped records")
     }
 
+
+    /**
+     * Returns the newest weight saved by this app, or null if there is none. Throws
+     * SecurityException if reading the weight has not been allowed.
+     */
+    protected suspend inline fun <reified T : Record> readLastRecord(): T? {
+        val request = ReadRecordsRequest<T>(
+            timeRangeFilter = TimeRangeFilter.before(Instant.now()),
+            // Leaves out weights from other apps, which say nothing about what this app has saved
+            dataOriginFilter = setOf(DataOrigin(packageName)),
+            ascendingOrder = false, // Newest first
+            pageSize = 1 // Only the newest is needed
+        )
+
+        return client.readRecords(request).records.firstOrNull()
+
+    }
 
 }
