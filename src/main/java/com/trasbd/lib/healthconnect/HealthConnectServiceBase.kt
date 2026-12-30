@@ -11,9 +11,15 @@ import androidx.health.connect.client.time.TimeRangeFilter
 import com.trasbd.lib.log.fileLogger.LogFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.reflect.KClass
+import kotlin.time.Duration.Companion.hours
 
 abstract class HealthConnectServiceBase (
     protected val client: HealthConnectClient,
@@ -110,12 +116,14 @@ abstract class HealthConnectServiceBase (
     }
 
 
+    protected suspend inline fun <reified T : Record> readLastRecord() :T? = readLastRecord(T::class)
     /**
      * Returns the newest weight saved by this app, or null if there is none. Throws
      * SecurityException if reading the weight has not been allowed.
      */
-    protected suspend inline fun <reified T : Record> readLastRecord(): T? {
-        val request = ReadRecordsRequest<T>(
+    protected suspend fun <T : Record> readLastRecord(type: KClass<T>): T? {
+        val request = ReadRecordsRequest(
+            recordType = type,
             timeRangeFilter = TimeRangeFilter.before(Instant.now()),
             // Leaves out weights from other apps, which say nothing about what this app has saved
             dataOriginFilter = setOf(DataOrigin(packageName)),
@@ -126,5 +134,37 @@ abstract class HealthConnectServiceBase (
         return client.readRecords(request).records.firstOrNull()
 
     }
+
+    protected suspend inline fun <reified T : Record> readDayRecords(
+        date: LocalDate,
+        zone: ZoneId = ZoneId.systemDefault()
+    ): List<T> = readDayRecords(T::class, date, zone)
+
+    protected suspend fun <T : Record> readDayRecords(
+        type: KClass<T>,
+        date: LocalDate,
+        zone: ZoneId = ZoneId.systemDefault()
+    ): List<T> {
+        val dayStart = date.atStartOfDay(zone).toInstant()
+        val dayEnd = date.plusDays(1).atStartOfDay(zone).toInstant()
+        val allRecords = mutableListOf<T>()
+        var pageToken: String? = null
+
+        do {
+            val request = ReadRecordsRequest(
+                recordType = type,
+                timeRangeFilter = TimeRangeFilter.between(dayStart, dayEnd),
+                dataOriginFilter = setOf(DataOrigin(packageName)),
+                ascendingOrder = true,
+                pageToken = pageToken
+            )
+            val response = client.readRecords(request)
+            allRecords.addAll(response.records)
+            pageToken = response.pageToken
+        } while (pageToken != null)
+
+        return allRecords
+    }
+
 
 }
