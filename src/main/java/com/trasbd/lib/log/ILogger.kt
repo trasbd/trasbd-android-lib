@@ -1,4 +1,4 @@
-package com.trasbd.lib
+package com.trasbd.lib.log
 
 interface ILogger {
     fun d(tag: String, msg: String)

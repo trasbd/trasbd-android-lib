@@ -3,7 +3,7 @@ package com.trasbd.lib.permission
 import android.content.Context
 import androidx.activity.result.ActivityResultLauncher
 import androidx.health.connect.client.HealthConnectClient
-import com.trasbd.lib.ILogger
+import com.trasbd.lib.log.ILogger
 
 open class HealthConnectPermissionModel(
     context: Context,

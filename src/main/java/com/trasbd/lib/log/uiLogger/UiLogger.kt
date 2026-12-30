@@ -1,10 +1,10 @@
 @file:Suppress("unused")
 
-package com.trasbd.lib.uiLogger
+package com.trasbd.lib.log.uiLogger
 
 import android.util.Log
 import androidx.compose.runtime.mutableStateListOf
-import com.trasbd.lib.ILogger
+import com.trasbd.lib.log.ILogger
 import java.time.LocalTime
 
 

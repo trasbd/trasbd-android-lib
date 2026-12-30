@@ -1,4 +1,4 @@
-package com.trasbd.lib
+package com.trasbd.lib.log
 
 // Sends each line to several loggers, so callers only need one.
 class CompositeLogger(private vararg val loggers: ILogger) : ILogger {

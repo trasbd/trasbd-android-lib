@@ -1,6 +1,7 @@
-package com.trasbd.lib
+package com.trasbd.lib.log.fileLogger
 
 import android.util.Log
+import com.trasbd.lib.log.ILogger
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.Executors
