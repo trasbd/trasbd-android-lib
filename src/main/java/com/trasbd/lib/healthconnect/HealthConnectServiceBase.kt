@@ -3,9 +3,9 @@ package com.trasbd.lib.healthconnect
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.records.metadata.Device
 import androidx.health.connect.client.records.metadata.Metadata
-import com.trasbd.lib.ILogger
+import com.trasbd.lib.log.ILogger
 import androidx.health.connect.client.records.Record
-import com.trasbd.lib.LogFile
+import com.trasbd.lib.log.fileLogger.LogFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.Instant
@@ -39,8 +39,11 @@ abstract class HealthConnectServiceBase (
     // The { } block builds the records, and only runs when save() calls records(). That puts it
     // inside the try, because building a record with a value Health Connect refuses is an error too.
     suspend fun saveAll(name: String = "Record", records: () -> List<Record>) {
+        // NEW: kept outside the try block so the catch block can write the records to skippedLog if insert fails.
+        var allRecords: List<Record> = emptyList()
         try {
-            val allRecords = records()
+            // CHANGED: was "val allRecords = records()" inside the try block; batching was removed so saveAll remains a single atomic insertRecords call.
+            allRecords = records()
             client.insertRecords(allRecords)
             logger.i(TAG, "✅ Saved All $name${if(allRecords.size>1) "s" else ""}")
         } catch (e: CancellationException) {
@@ -50,57 +53,46 @@ abstract class HealthConnectServiceBase (
             throw HealthConnectWriteException("Health Connect permission is missing", e)
         } catch (e: Exception) {
             logger.e(TAG, "❌ Could not save $name", e)
+            // NEW: record each refused item in skippedLog, or the failure message if building records threw.
+            val entries = if (allRecords.isEmpty()) {
+                listOf("REFUSED by Health Connect ($name): ${e.message}")
+            } else {
+                allRecords.map { record -> "REFUSED by Health Connect ($name): ${e.message} | $record" }
+            }
+            logSkipped(entries)
             throw HealthConnectWriteException("Health Connect refused $name", e)
         }
     }
 
-    /** Returns how many records were saved. Refused ones go to the skipped log. */
-    suspend fun saveEach(name: String = "Record", records: () -> List<Record>): Int {
-        val batch = records()
-        try {
-            client.insertRecords(batch)
-            logger.i(TAG, "✅ Saved All $name${if(batch.size>1) "s" else ""}")
-            return batch.size
-        } catch (e: IllegalArgumentException) {
-            // Something in the batch was refused. Save the others and log the refused ones.
-            logger.w(TAG, "Batch refused, saving one at a time", e)
-            var saved = 0
-            batch.forEach { record ->
-                try {
-                    client.insertRecords(listOf(record))
-                    saved++
-                } catch (e: IllegalArgumentException) {
-                    logSkipped(listOf("REFUSED by Health Connect: ${e.message} | $record"))
+    /** True when every record was saved or written to the skipped log. False when there were no records to save. */
+    suspend fun saveEach(name: String = "Record", records: () -> List<Record>): Boolean {
+        // CHANGED: batching is performed directly here instead of calling a separate makeBatch helper recursively.
+        val allRecords = records()
+        if (allRecords.isEmpty()) return false
+
+        val posted = allRecords.chunked(INSERT_BATCH_SIZE).sumOf { batch ->
+            try {
+                client.insertRecords(batch)
+                batch.size
+            } catch (e: IllegalArgumentException) {
+                // Something in the batch was refused. Save the others and log the refused ones.
+                logger.w(TAG, "Batch refused, saving one at a time", e)
+                var saved = 0
+                batch.forEach { record ->
+                    try {
+                        client.insertRecords(listOf(record))
+                        saved++
+                    } catch (e: IllegalArgumentException) {
+                        logSkipped(listOf("REFUSED by Health Connect: ${e.message} | $record"))
+                    }
                 }
+                saved
             }
-            return saved
         }
-    }
-
-    /*
-    private suspend fun makeBatch(records: List<Record>): Boolean {
-        if (records.isEmpty()) {
-            logger.w("RingBridge", "⚠️ No records to insert")
-            return false
-        }
-
-        try {
-            // CHANGED: saved in batches, since the ring may hold many records after a long gap.
-            // sumOf adds up how many each batch saved, so refused records aren't counted as posted.
-            val posted = records.chunked(INSERT_BATCH_SIZE).sumOf { insertBatch(it) }
-            logger.i("RingBridge", "✅ Posted $posted of ${records.size} records")
-
-
-        } catch (e: Exception) {
-            logger.e("RingBridge", "❌ Health Connect insert failed", e)
-            throw HealthConnectWriteException("Insert failed", e)
-        }
-
+        logger.i(TAG, "✅ Posted $posted of ${allRecords.size} $name${if (allRecords.size != 1) "s" else ""}")
         return true
-
     }
-*/
-    /** Written before anything is deleted from the ring. If this throws, the ring keeps its copy. */
+
     protected suspend fun logSkipped(entries: List<String>) {
         if (entries.isEmpty()) return
         // NEW: writes the file on a background thread so the screen doesn't stutter, and waits for
@@ -111,5 +103,6 @@ abstract class HealthConnectServiceBase (
         }
         logger.w(TAG, "⚠️ ${entries.size} records had values that were skipped, see Skipped records")
     }
+
 
 }
