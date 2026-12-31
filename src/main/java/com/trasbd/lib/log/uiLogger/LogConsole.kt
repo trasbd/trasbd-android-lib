@@ -1,4 +1,4 @@
-package com.trasbd.lib.uiLogger
+package com.trasbd.lib.log.uiLogger
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth

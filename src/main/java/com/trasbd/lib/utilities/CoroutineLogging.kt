@@ -1,7 +1,7 @@
 // com.trasbd.lib.utilities.CoroutineLogging.kt
 package com.trasbd.lib.utilities
 
-import com.trasbd.lib.ILogger
+import com.trasbd.lib.log.ILogger
 import kotlinx.coroutines.CoroutineExceptionHandler
 
 fun loggingCoroutineExceptionHandler(

@@ -2,7 +2,7 @@ package com.trasbd.lib.permission
 
 import android.content.Context
 import androidx.activity.result.ActivityResultLauncher
-import com.trasbd.lib.ILogger
+import com.trasbd.lib.log.ILogger
 
 abstract class PermissionModel<TRequest>(
     protected val context: Context,

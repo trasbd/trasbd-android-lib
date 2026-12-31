@@ -6,7 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.result.ActivityResultLauncher
-import com.trasbd.lib.ILogger
+import com.trasbd.lib.log.ILogger
 
 open class BluetoothPermissionModel(
     context: Context,
